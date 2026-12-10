@@ -3,8 +3,15 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 from app.core.config import PROJECT_FILE, SEASON_FILE
-from app.services import production
-from app.api.schemas import EpisodeResponse, ProjectResponse, ShotResponse
+from app.services import jobs, production
+from app.api.schemas import (
+    EpisodeResponse,
+    JobCreate,
+    JobResponse,
+    JobStatusUpdate,
+    ProjectResponse,
+    ShotResponse,
+)
 
 router = APIRouter()
 
@@ -69,3 +76,62 @@ def create_review(shot_id: str, payload: ReviewCreate):
 @router.get("/metrics/summary")
 def metrics():
     return production.summary_metrics()
+
+
+@router.post("/jobs", response_model=JobResponse, status_code=201)
+def create_job(payload: JobCreate) -> dict[str, Any]:
+    try:
+        return jobs.create_job(
+            shot_id=payload.shot_id,
+            provider=payload.provider,
+            model=payload.model,
+            prompt=payload.prompt,
+            parameters=payload.parameters,
+            max_attempts=payload.max_attempts,
+        )
+    except jobs.ShotNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@router.get("/jobs", response_model=list[JobResponse])
+def list_jobs(
+    shot_id: str | None = Query(default=None),
+    status: str | None = Query(default=None),
+) -> list[dict[str, Any]]:
+    return jobs.list_jobs(shot_id=shot_id, status=status)
+
+
+@router.get("/jobs/{job_id}", response_model=JobResponse)
+def get_job(job_id: str) -> dict[str, Any]:
+    job = jobs.get_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail=f"Job '{job_id}' not found.")
+    return job
+
+
+@router.patch("/jobs/{job_id}/status", response_model=JobResponse)
+def update_job_status(job_id: str, payload: JobStatusUpdate) -> dict[str, Any]:
+    try:
+        return jobs.update_job_status(
+            job_id=job_id,
+            target_status=payload.status,
+            error_message=payload.error_message,
+            output_path=payload.output_path,
+            trusted_worker=False,
+        )
+    except jobs.JobNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except jobs.WorkerStateForbiddenError as e:
+        raise HTTPException(status_code=403, detail=str(e))
+    except (jobs.InvalidJobTransitionError, jobs.RetryLimitExceededError) as e:
+        raise HTTPException(status_code=409, detail=str(e))
+
+
+@router.post("/jobs/{job_id}/retry", response_model=JobResponse)
+def retry_job(job_id: str) -> dict[str, Any]:
+    try:
+        return jobs.retry_job(job_id)
+    except jobs.JobNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except (jobs.InvalidJobTransitionError, jobs.RetryLimitExceededError) as e:
+        raise HTTPException(status_code=409, detail=str(e))

@@ -1,3 +1,4 @@
+from typing import Any
 from pydantic import BaseModel, Field
 
 
@@ -38,4 +39,69 @@ class ShotResponse(BaseModel):
     duration_seconds: int = Field(description="Planned shot duration in seconds.")
     status: str = Field(description="Current lifecycle status of the shot.")
     created_at: str = Field(description="UTC timestamp when the shot was created.")
+    updated_at: str = Field(description="UTC timestamp of the last update.")
+
+
+class JobCreate(BaseModel):
+    """Request payload to create a persistent generation job."""
+
+    shot_id: str = Field(min_length=1, description="Target shot identifier.")
+    provider: str = Field(
+        min_length=1, max_length=100, description="Target generation provider name."
+    )
+    model: str = Field(
+        min_length=1, max_length=100, description="Model identifier for the provider."
+    )
+    prompt: str = Field(
+        min_length=1, max_length=4000, description="Generation prompt text."
+    )
+    parameters: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Structured provider/model parameters stored as JSON.",
+    )
+    max_attempts: int = Field(
+        default=3, ge=1, le=10, description="Maximum allowed execution attempts."
+    )
+
+
+class JobStatusUpdate(BaseModel):
+    """Request payload to transition a generation job's status."""
+
+    status: str = Field(
+        pattern="^(queued|running|succeeded|failed|cancelled)$",
+        description="Target lifecycle status for the generation job.",
+    )
+    error_message: str | None = Field(
+        default=None,
+        max_length=2000,
+        description="Failure details when transitioning to failed.",
+    )
+    output_path: str | None = Field(
+        default=None,
+        max_length=500,
+        description="Generated artifact path when transitioning to succeeded.",
+    )
+
+
+class JobResponse(BaseModel):
+    """Persistent generation job record."""
+
+    job_id: str = Field(description="UUID identifier for the generation job.")
+    shot_id: str = Field(description="Referenced shot identifier.")
+    provider: str = Field(description="Target generation provider name.")
+    model: str = Field(description="Model identifier for the provider.")
+    prompt: str = Field(description="Generation prompt text.")
+    parameters: dict[str, Any] = Field(
+        description="Structured generation parameters."
+    )
+    status: str = Field(description="Current job lifecycle status.")
+    attempt_count: int = Field(description="Number of execution attempts started.")
+    max_attempts: int = Field(description="Maximum allowed execution attempts.")
+    error_message: str | None = Field(
+        default=None, description="Last preserved error message, if any."
+    )
+    output_path: str | None = Field(
+        default=None, description="Output artifact path on success, if any."
+    )
+    created_at: str = Field(description="UTC timestamp when the job was created.")
     updated_at: str = Field(description="UTC timestamp of the last update.")
