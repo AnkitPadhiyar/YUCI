@@ -1,11 +1,13 @@
 from contextlib import asynccontextmanager
+from typing import AsyncIterator
 from fastapi import FastAPI
 from app.core.database import initialize_database
 from app.api.routes import router
+from app.api.schemas import HomepageResponse
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     initialize_database()
     yield
 
@@ -18,19 +20,19 @@ app = FastAPI(
 )
 
 
-@app.get("/")
-def root():
-    return {
-        "platform": "YUCI",
-        "product": "Into the Verse",
-        "version": app.version,
-        "status": "ok",
-        "docs_url": app.docs_url,
-    }
+@app.get("/", response_model=HomepageResponse)
+def root() -> HomepageResponse:
+    return HomepageResponse(
+        platform="YUCI",
+        product="Into the Verse",
+        version=app.version,
+        status="operational",
+        documentation=app.docs_url or "/docs",
+    )
 
 
 @app.get("/health")
-def health():
+def health() -> dict[str, str]:
     return {"status": "ok", "service": "into-the-verse-api"}
 
 

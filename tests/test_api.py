@@ -20,8 +20,8 @@ def test_root_endpoint():
             "platform": "YUCI",
             "product": "Into the Verse",
             "version": "0.1.0",
-            "status": "ok",
-            "docs_url": "/docs",
+            "status": "operational",
+            "documentation": "/docs",
         }
 
 
@@ -39,9 +39,14 @@ def test_project_episode_and_shot_response_schemas():
 
         assert project.status_code == 200
         assert set(project.json()) == {"project_id", "title", "season", "description"}
+        assert isinstance(project.json()["season"], int)
+
         assert episodes.status_code == 200
+        assert len(episodes.json()) >= 1
         assert set(episodes.json()[0]) == {"episode_id", "title", "manifest"}
+
         assert shots.status_code == 200
+        assert len(shots.json()) >= 1
         assert {
             "shot_id",
             "episode_id",
@@ -52,8 +57,16 @@ def test_project_episode_and_shot_response_schemas():
             "created_at",
             "updated_at",
         } == set(shots.json()[0])
+        assert isinstance(shots.json()[0]["scene"], int)
+        assert isinstance(shots.json()[0]["duration_seconds"], int)
 
         openapi = c.get("/openapi.json").json()
+        assert openapi["info"]["title"] == "YUCI Production API"
+        assert openapi["info"]["version"] == "0.1.0"
+
+        root_schema = openapi["paths"]["/"]["get"]["responses"]["200"]["content"][
+            "application/json"
+        ]["schema"]
         project_schema = openapi["paths"]["/api/v1/project"]["get"]["responses"][
             "200"
         ]["content"]["application/json"]["schema"]
@@ -63,11 +76,18 @@ def test_project_episode_and_shot_response_schemas():
         shots_schema = openapi["paths"]["/api/v1/shots"]["get"]["responses"]["200"][
             "content"
         ]["application/json"]["schema"]
-        assert project_schema["$ref"] == "#/components/schemas/Project"
+
+        assert root_schema["$ref"] == "#/components/schemas/HomepageResponse"
+        assert project_schema["$ref"] == "#/components/schemas/ProjectResponse"
         assert episodes_schema["type"] == "array"
-        assert episodes_schema["items"]["$ref"] == "#/components/schemas/Episode"
+        assert episodes_schema["items"]["$ref"] == "#/components/schemas/EpisodeResponse"
         assert shots_schema["type"] == "array"
-        assert shots_schema["items"]["$ref"] == "#/components/schemas/Shot"
+        assert shots_schema["items"]["$ref"] == "#/components/schemas/ShotResponse"
+
+        schemas = openapi["components"]["schemas"]
+        assert schemas["ProjectResponse"]["properties"]["season"]["type"] == "integer"
+        assert schemas["ShotResponse"]["properties"]["scene"]["type"] == "integer"
+        assert schemas["ShotResponse"]["properties"]["duration_seconds"]["type"] == "integer"
 
 
 def test_lifecycle_and_review():

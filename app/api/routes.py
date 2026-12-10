@@ -1,9 +1,10 @@
 import json
+from typing import Any
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 from app.core.config import PROJECT_FILE, SEASON_FILE
 from app.services import production
-from app.api.schemas import Episode, Project, Shot
+from app.api.schemas import EpisodeResponse, ProjectResponse, ShotResponse
 
 router = APIRouter()
 
@@ -20,18 +21,18 @@ class ReviewCreate(BaseModel):
     notes: str = Field(default="", max_length=2000)
 
 
-@router.get("/project", response_model=Project)
-def project():
+@router.get("/project", response_model=ProjectResponse)
+def project() -> dict[str, Any]:
     return json.loads(PROJECT_FILE.read_text(encoding="utf-8"))
 
 
-@router.get("/episodes", response_model=list[Episode])
-def episodes():
+@router.get("/episodes", response_model=list[EpisodeResponse])
+def episodes() -> list[dict[str, Any]]:
     return json.loads(SEASON_FILE.read_text(encoding="utf-8"))["episodes"]
 
 
-@router.get("/shots", response_model=list[Shot])
-def shots(status: str | None = Query(default=None)):
+@router.get("/shots", response_model=list[ShotResponse])
+def shots(status: str | None = Query(default=None)) -> list[dict[str, Any]]:
     return production.list_shots(status)
 
 
