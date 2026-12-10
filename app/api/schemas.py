@@ -1,5 +1,6 @@
 from typing import Any
 from pydantic import BaseModel, Field
+from app.providers.base import ProviderCapability
 
 
 class HomepageResponse(BaseModel):
@@ -105,3 +106,19 @@ class JobResponse(BaseModel):
     )
     created_at: str = Field(description="UTC timestamp when the job was created.")
     updated_at: str = Field(description="UTC timestamp of the last update.")
+
+
+class ProviderResponse(BaseModel):
+    """Read-only provider discovery and capability metadata."""
+
+    provider_id: str = Field(description="Unique provider identifier.")
+    display_name: str = Field(description="Human-readable provider name.")
+    description: str = Field(description="Summary of the provider.")
+    capabilities: list[ProviderCapability] = Field(
+        description="Modalities supported by this provider."
+    )
+    available: bool = Field(description="Whether the provider is currently ready.")
+    configured: bool = Field(description="Whether required configuration is present.")
+    availability_reason: str | None = Field(
+        default=None, description="Diagnostic explanation of availability state."
+    )

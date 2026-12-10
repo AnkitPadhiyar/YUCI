@@ -3,13 +3,15 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 from app.core.config import PROJECT_FILE, SEASON_FILE
-from app.services import jobs, production
+from app.providers.base import ProviderNotFoundError
+from app.services import jobs, production, providers as provider_service
 from app.api.schemas import (
     EpisodeResponse,
     JobCreate,
     JobResponse,
     JobStatusUpdate,
     ProjectResponse,
+    ProviderResponse,
     ShotResponse,
 )
 
@@ -135,3 +137,16 @@ def retry_job(job_id: str) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail=str(e))
     except (jobs.InvalidJobTransitionError, jobs.RetryLimitExceededError) as e:
         raise HTTPException(status_code=409, detail=str(e))
+
+
+@router.get("/providers", response_model=list[ProviderResponse])
+def list_providers() -> list[dict[str, Any]]:
+    return provider_service.list_providers()
+
+
+@router.get("/providers/{provider_id}", response_model=ProviderResponse)
+def get_provider(provider_id: str) -> dict[str, Any]:
+    try:
+        return provider_service.get_provider(provider_id)
+    except ProviderNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
