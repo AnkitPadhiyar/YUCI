@@ -104,6 +104,23 @@ class JobResponse(BaseModel):
     output_path: str | None = Field(
         default=None, description="Output artifact path on success, if any."
     )
+    result_metadata: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Structured metadata returned by the provider.",
+    )
+    is_simulated: bool = Field(
+        default=False,
+        description="True when the job result was produced by a simulation provider.",
+    )
+    worker_id: str | None = Field(
+        default=None, description="Identifier of the worker that claimed the job."
+    )
+    claimed_at: str | None = Field(
+        default=None, description="UTC timestamp when the job was claimed."
+    )
+    completed_at: str | None = Field(
+        default=None, description="UTC timestamp when the job finished execution."
+    )
     created_at: str = Field(description="UTC timestamp when the job was created.")
     updated_at: str = Field(description="UTC timestamp of the last update.")
 
